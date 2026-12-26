@@ -23,6 +23,7 @@ export default function RoutingRulesPage() {
   const { data, error, mutate } = useSWR<Rules>(path);
   const { pending, run } = useQaAction();
   const [editor, edit] = useState<Rule | "new" | null>(null);
+  const [removing, setRemoving] = useState<Rule | null>(null);
   const current = editor && editor !== "new" ? editor : null;
   const draft = current ?? defaults;
 
@@ -59,7 +60,7 @@ export default function RoutingRulesPage() {
               <td>{rule.assigneeName ?? (rule.assigneeId ? "Assignee unavailable" : "No assignment")}</td>
               <td>{rule.priority ? PRIORITY_LABEL[rule.priority] : "Unchanged"}</td>
               <td>{rule.matches}</td>
-              <td>{canEdit && <Button size="sm" onClick={() => edit(rule)}>Edit</Button>}</td>
+              <td>{canEdit && <div className="flex gap-1"><Button size="sm" onClick={() => edit(rule)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => setRemoving(rule)}>Delete</Button></div>}</td>
             </tr>)}
           </QaTable>
         </div>}
@@ -81,6 +82,13 @@ export default function RoutingRulesPage() {
           <div className="flex justify-end gap-2"><Button type="button" onClick={() => edit(null)} disabled={pending}>Cancel</Button>
             <Button type="submit" variant="primary" loading={pending}>Save rule</Button></div>
         </form>
+      </Modal>
+      <Modal open={removing !== null} title="Delete routing rule" onClose={() => !pending && setRemoving(null)}>
+        <p className="mb-3 text-sm text-muted">New reports will stop using {removing?.name}.</p>
+        <div className="flex justify-end gap-2"><Button onClick={() => setRemoving(null)} disabled={pending}>Cancel</Button>
+          <Button variant="danger" loading={pending} onClick={() => removing && void run(async () => {
+            await api(path + "/" + removing.id, { method: "DELETE" }); setRemoving(null); await mutate();
+          }, "Routing rule deleted")}>Delete rule</Button></div>
       </Modal>
     </>}
   </QaFrame>;
