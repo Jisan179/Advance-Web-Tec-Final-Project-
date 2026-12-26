@@ -185,6 +185,41 @@ function GithubCard() {
         </div>
       </form>
 
+      {result && (
+        <div className="mt-4 rounded-lg border border-line bg-surface2 p-3 text-sm">
+          <p className="font-medium">Add this webhook in GitHub: Settings, Webhooks, Add webhook</p>
+          <ul className="mt-2 space-y-1">
+            <li>Payload URL: <code className="break-all rounded bg-surface px-1.5">{result.webhookUrl}</code></li>
+            <li>Content type: <code className="rounded bg-surface px-1.5">application/json</code></li>
+            <li>Events: <strong>Pull requests</strong></li>
+            {result.webhookSecret && <li>Secret (shown once): <code className="break-all rounded bg-surface px-1.5">{result.webhookSecret}</code></li>}
+          </ul>
+        </div>
+      )}
+
+      <h3 className="mb-2 mt-6 text-sm font-semibold">Recent webhook deliveries</h3>
+      {deliveries.isLoading && <Loading />}
+      {deliveries.error && <ErrorState error={deliveries.error} retry={() => deliveries.mutate()} />}
+      {deliveries.data?.items.length === 0 && <p className="text-sm text-muted">No deliveries yet.</p>}
+      {deliveries.data && deliveries.data.items.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-muted"><tr><th className="py-2">Received</th><th>Event</th><th>Signature</th><th>Outcome</th></tr></thead>
+            <tbody className="divide-y divide-line">
+              {deliveries.data.items.map((d: any) => (
+                <tr key={d.id}>
+                  <td className="py-2 pr-3 text-muted">{formatDateTime(d.processedAt)}</td>
+                  <td className="pr-3">{d.event}</td>
+                  <td className="pr-3"><Badge tone={d.signatureValid ? "ok" : "danger"}>{d.signatureValid ? "Valid" : "Rejected"}</Badge></td>
+                  <td className="text-muted">{d.outcome}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
+
+
