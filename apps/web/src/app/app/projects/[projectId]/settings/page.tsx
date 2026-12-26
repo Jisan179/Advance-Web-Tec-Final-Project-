@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,6 +27,7 @@ export default function SettingsPage() {
         <DetailsCard />
         <WidgetCard key={project.apiKeyPrefix} />
         <GithubCard />
+        <DangerCard />
       </div>
     </>
   );
@@ -222,4 +223,34 @@ function GithubCard() {
   );
 }
 
+function DangerCard() {
+  const { project } = useProject();
+  const router = useRouter();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState("");
 
+  async function remove() {
+    try {
+      await api(`/projects/${project.id}`, { method: "DELETE" });
+      toast("Project deleted");
+      router.replace("/app/projects");
+    } catch (err) { toast((err as Error).message, "error"); }
+  }
+
+  return (
+    <Card className="border-danger/40">
+      <h2 className="mb-1 font-semibold text-danger">Danger zone</h2>
+      <p className="mb-3 text-sm text-muted">Deleting the project permanently removes its tickets, builds, approvals and stored screenshots.</p>
+      <Button variant="danger" onClick={() => setOpen(true)}>Delete project</Button>
+      <Modal open={open} title="Delete project" onClose={() => setOpen(false)}>
+        <p className="text-sm">This cannot be undone. Type <strong>{project.name}</strong> to confirm.</p>
+        <input aria-label="Type the project name to confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="mt-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm" />
+        <div className="mt-4 flex justify-end gap-2">
+          <Button onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="danger" disabled={confirm !== project.name} onClick={remove}>Delete permanently</Button>
+        </div>
+      </Modal>
+    </Card>
+  );
+}
