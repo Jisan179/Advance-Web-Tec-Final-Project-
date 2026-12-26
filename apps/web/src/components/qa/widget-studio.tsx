@@ -70,6 +70,14 @@ export default function WidgetStudioPage() {
             <div className={"grid gap-2 " + (mobile ? "grid-cols-2" : "grid-cols-3")}>{[0, 1, 2].map((i) => <div key={i} className="rounded-lg border border-line p-2"><div className="h-14 rounded bg-surface2" /><div className="mt-2 h-2 w-3/4 rounded bg-line" /><div className="mt-1.5 h-2 w-1/3 rounded bg-line" /></div>)}</div>
           </div>
           <div className={"absolute bottom-3 grid gap-2 " + (settings.position === "left" ? "left-3 justify-items-start" : "right-3 justify-items-end")}>
+            {previewForm && <div className="w-56 rounded-lg border border-line bg-surface p-3 shadow-sm">
+              <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Report an issue</h3><button aria-label="Close report form preview" type="button" onClick={() => showPreviewForm(false)}>Ã—</button></div>
+              <ul className="mt-2 space-y-1 text-xs text-muted">
+                <li className="rounded border border-line p-2">Problem description *</li><li className="rounded border border-line p-2">Severity *</li>
+                <li className="rounded border border-line p-2">Expected behaviour{settings.requireExpected && " *"}</li>
+                <li className="rounded border border-line p-2">Steps to reproduce{settings.requireSteps && " *"}</li>
+              </ul>
+            </div>}
             <button type="button" className="rounded-full px-4 py-2 text-sm font-semibold shadow"
               style={{ backgroundColor: settings.color, color: previewInk(settings.color) }} onClick={() => showPreviewForm(!previewForm)}>{settings.label || "Report issue"}</button>
           </div>
