@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import { Card, Loading, Notice, Select } from "@/components/ui";
+import { Button, Card, Loading, Notice, Select } from "@/components/ui";
 import { useProject } from "@/lib/project-context";
 import { SEVERITY_LABEL } from "@/lib/types";
 import { Failed, MetricCards, QaFrame, QaTable } from "./shared";
@@ -15,6 +15,17 @@ type Analytics = {
   choices: { id: string; name: string }[];
 };
 
+function exportCsv(series: Analytics["series"]) {
+  const content = ["Date,Reported,Resolved,Verified,Reopened", ...series.map((day) =>
+    [day.date, day.reported, day.resolved, day.verified, day.reopened].join(","))].join("\r\n");
+  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "inspectflow-qa-analytics.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function AnalyticsPage() {
   const { project, role } = useProject();
   const [days, setDays] = useState("30");
@@ -22,7 +33,8 @@ export default function AnalyticsPage() {
   const [severity, setSeverity] = useState("");
   const { data, error, mutate } = useSWR<Analytics>("/projects/" + project.id + "/qa-analytics?" + new URLSearchParams({ days, build, severity }), { keepPreviousData: true });
   const max = Math.max(1, ...(data?.series.flatMap((d) => [d.reported, d.verified]) ?? []));
-  return <QaFrame project={project} role={role} title="QA analytics" subtitle="See how quickly issues move from reported to verified, build by build.">
+  return <QaFrame project={project} role={role} title="QA analytics" subtitle="See how quickly issues move from reported to verified, build by build."
+    actions={<Button variant="primary" disabled={!data || !!error} onClick={() => data && exportCsv(data.series)}>Export CSV</Button>}>
     {error ? <Failed error={error} retry={mutate} /> : !data ? <Loading /> : <>
       <Card className="mb-4"><div className="grid gap-3 sm:grid-cols-3">
         <Select label="Date range" value={days} onChange={(e) => setDays(e.target.value)}>
