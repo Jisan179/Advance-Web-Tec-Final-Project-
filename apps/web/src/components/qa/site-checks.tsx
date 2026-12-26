@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import useSWR from "swr";
 import { ScanLine } from "lucide-react";
-import { Badge, EmptyState, Loading } from "@/components/ui";
+import { Badge, Button, EmptyState, Loading, Modal, TextArea } from "@/components/ui";
+import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useProject } from "@/lib/project-context";
-import { Failed, MetricCards, QaFrame, QaTable } from "./shared";
+import { Failed, MetricCards, QaFrame, QaTable, useQaAction } from "./shared";
 
 type Scan = { id: string; pages: number; findings: number; tickets: number; createdAt: string };
 type Finding = { id: string; code: string; path: string; detail: string; ticketId: string | null; ticketNumber: number | null };
@@ -15,11 +17,26 @@ const names: Record<string, string> = { BROKEN_LINK: "Broken internal link", MIS
 
 export default function SiteChecksPage() {
   const { project, role } = useProject();
-  const { data, error, mutate } = useSWR<Scans>("/projects/" + project.id + "/site-checks");
+  const path = "/projects/" + project.id + "/site-checks";
+  const [scanId, setScan] = useState("");
+  const [open, setOpen] = useState(false);
+  const { pending, run } = useQaAction();
+  const { data, error, mutate } = useSWR<Scans>(path + (scanId ? "?scan=" + scanId : ""));
   const selected = data?.selected;
   const findings = data?.findings ?? [];
 
-  return <QaFrame project={project} role={role} title="Site quality checks" subtitle="Scan staging pages for missing titles, image alt text and broken internal links, then turn findings into tickets.">
+  function scan(form: FormData) {
+    void run(async () => {
+      const result = await api<{ id: string }>(path, { method: "POST", body: {
+        paths: String(form.get("paths")).split(/\r?\n/).map((p) => p.trim()).filter(Boolean),
+      } });
+      setScan(result.id);
+      setOpen(false);
+    }, "Site checks completed");
+  }
+
+  return <QaFrame project={project} role={role} title="Site quality checks" subtitle="Scan staging pages for missing titles, image alt text and broken internal links, then turn findings into tickets."
+    actions={selected ? <Button variant="primary" onClick={() => setOpen(true)}>Run checks</Button> : undefined}>
     {error ? <Failed error={error} retry={mutate} /> : !data ? <Loading /> : selected ? <>
       <MetricCards metrics={[["Pages checked", selected.pages], ["Findings", selected.findings], ["Tickets created", selected.tickets]]} />
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -35,6 +52,16 @@ export default function SiteChecksPage() {
       </div>
     </> : <EmptyState icon={<ScanLine className="h-7 w-7" />} title="No scans yet"
       text={project.stagingUrl ? "InspectFlow opens your staging pages and looks for missing titles, images without alt text and broken internal links. Each finding can become a ticket." : "Site checks run against your staging site. Add its address in project settings first."}
-      action={!project.stagingUrl && role === "LEAD" ? <Link href={"/app/projects/" + project.id + "/settings"} className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brandstrong">Add the staging URL</Link> : undefined} />}
+      action={project.stagingUrl
+        ? <Button variant="primary" onClick={() => setOpen(true)}>Run the first check</Button>
+        : role === "LEAD" ? <Link href={"/app/projects/" + project.id + "/settings"} className="inline-flex items-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brandstrong">Add the staging URL</Link> : undefined} />}
+    <Modal open={open} title="Run site quality checks" onClose={() => !pending && setOpen(false)}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); scan(new FormData(e.currentTarget)); }}>
+        <p className="text-sm text-muted">Staging site: {project.stagingUrl ?? "Configure the project staging URL first."}</p>
+        <TextArea name="paths" label="Page paths" defaultValue="/" rows={4} required hint="Enter up to five paths, one per line. For example, / or /checkout." />
+        <div className="flex justify-end gap-2"><Button type="button" disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>
+          <Button type="submit" variant="primary" loading={pending} disabled={!project.stagingUrl}>Run checks</Button></div>
+      </form>
+    </Modal>
   </QaFrame>;
 }
