@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Copy, KeyRound, Lock } from "lucide-react";
-import { Button, Card, EmptyState, Field, PageHeader, TextArea, useToast } from "@/components/ui";
+import { Copy, KeyRound, Lock, RefreshCw } from "lucide-react";
+import { Button, Card, EmptyState, Field, Modal, PageHeader, TextArea, useToast } from "@/components/ui";
 import { API_URL, WEB_URL, api } from "@/lib/api";
 import { useProject } from "@/lib/project-context";
 
@@ -62,9 +62,21 @@ function DetailsCard() {
 }
 
 function WidgetCard() {
-  const { project } = useProject();
+  const { project, reload } = useProject();
   const toast = useToast();
-  const snippet = `<script src="${WEB_URL}/inspectflow-widget.js"\n        data-key="YOUR_WIDGET_KEY"\n        data-api="${API_URL}" defer></script>`;
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  async function rotate() {
+    try {
+      const res = await api<{ widgetKey: string }>(`/projects/${project.id}/rotate-key`, { method: "POST" });
+      setNewKey(res.widgetKey);
+      setConfirming(false);
+      reload();
+    } catch (err) { toast((err as Error).message, "error"); }
+  }
+
+  const snippet = `<script src="${WEB_URL}/inspectflow-widget.js"\n        data-key="${newKey ?? "YOUR_WIDGET_KEY"}"\n        data-api="${API_URL}" defer></script>`;
   const copy = (text: string) => { navigator.clipboard?.writeText(text); toast("Copied"); };
 
   return (
@@ -73,14 +85,32 @@ function WidgetCard() {
         <h2 className="flex items-center gap-2 font-semibold"><KeyRound className="h-4 w-4" aria-hidden="true" /> Widget installation</h2>
         <Link href={"/app/projects/" + project.id + "/widget-studio"} className="text-sm font-medium text-brand hover:underline">Open Widget Studio</Link>
       </div>
+      <p className="mb-4 text-sm text-muted">
+        The widget key identifies this project. It is visible in the page source, so treat it as a public ID, not a secret.
+        Protection comes from the allowed origins below, rate limits and the tester sign-in.
+      </p>
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-surface2 p-3 text-sm">
         <span>Current key starts with <code className="rounded bg-surface px-1.5">{project.apiKeyPrefix}...</code></span>
+        <Button size="sm" onClick={() => setConfirming(true)}><RefreshCw className="h-4 w-4" aria-hidden="true" /> Rotate key</Button>
       </div>
+      {newKey && (
+        <div className="mb-4 rounded-lg border border-ok/40 bg-oksoft p-3 text-sm">
+          <p className="font-medium text-ok">New key created. Copy it now; it cannot be shown again.</p>
+          <code className="mt-2 block break-all rounded bg-surface p-2">{newKey}</code>
+        </div>
+      )}
       <p className="mb-1 text-sm font-medium">Embed code for your staging site</p>
       <div className="relative">
         <pre className="overflow-x-auto rounded-lg bg-[#0f1626] p-3 pr-12 text-xs leading-relaxed text-slate-100">{snippet}</pre>
         <button onClick={() => copy(snippet)} aria-label="Copy snippet" className="absolute right-2 top-2 rounded-md bg-white/10 p-1.5 text-white hover:bg-white/20"><Copy className="h-4 w-4" /></button>
       </div>
+      <Modal open={confirming} title="Rotate widget key" onClose={() => setConfirming(false)}>
+        <p className="text-sm">The old key stops working immediately. Every staging site using it must be updated with the new key.</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button onClick={() => setConfirming(false)}>Cancel</Button>
+          <Button variant="danger" onClick={rotate}>Rotate key</Button>
+        </div>
+      </Modal>
     </Card>
   );
 }
