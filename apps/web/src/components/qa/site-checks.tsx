@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { ScanLine } from "lucide-react";
-import { Badge, Button, EmptyState, Loading, Modal, TextArea } from "@/components/ui";
+import { Badge, Button, EmptyState, Loading, Modal, Select, TextArea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { useProject } from "@/lib/project-context";
@@ -20,10 +20,11 @@ export default function SiteChecksPage() {
   const path = "/projects/" + project.id + "/site-checks";
   const [scanId, setScan] = useState("");
   const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
   const { pending, run } = useQaAction();
   const { data, error, mutate } = useSWR<Scans>(path + (scanId ? "?scan=" + scanId : ""));
   const selected = data?.selected;
-  const findings = data?.findings ?? [];
+  const findings = data?.findings.filter((f) => !code || f.code === code) ?? [];
 
   function scan(form: FormData) {
     void run(async () => {
@@ -31,6 +32,7 @@ export default function SiteChecksPage() {
         paths: String(form.get("paths")).split(/\r?\n/).map((p) => p.trim()).filter(Boolean),
       } });
       setScan(result.id);
+      setCode("");
       setOpen(false);
     }, "Site checks completed");
   }
@@ -42,8 +44,15 @@ export default function SiteChecksPage() {
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
         <div className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
           <div><h2 className="font-semibold">Scan findings</h2><p className="mt-1 text-sm text-muted">{formatDateTime(selected.createdAt)}</p></div>
+          <div className="flex flex-wrap gap-2">
+            <Select label="Scan history" value={selected.id} onChange={(e) => { setScan(e.target.value); setCode(""); }}>
+              {data.items.map((s) => <option key={s.id} value={s.id}>{formatDateTime(s.createdAt)} · {s.findings} findings</option>)}
+            </Select>
+            <Select label="Check type" value={code} onChange={(e) => setCode(e.target.value)}><option value="">All checks</option>
+              {Object.entries(names).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</Select>
+          </div>
         </div>
-        <QaTable columns={["Finding", "Page", "Evidence", "Ticket"]} empty={findings.length ? undefined : "No problems found in this scan."}>
+        <QaTable columns={["Finding", "Page", "Evidence", "Ticket"]} empty={findings.length ? undefined : "No findings match this view."}>
           {findings.map((f) => <tr key={f.id}><td><Badge tone={f.code === "BROKEN_LINK" || f.code === "PAGE_UNAVAILABLE" ? "danger" : "warn"}>{names[f.code] ?? f.code}</Badge></td>
             <td><code>{f.path}</code></td><td>{f.detail}</td><td>{f.ticketId ?
               <Link className="whitespace-nowrap text-brandstrong hover:underline" href={"/app/tickets/" + f.ticketId}>IF-{f.ticketNumber}</Link> :
