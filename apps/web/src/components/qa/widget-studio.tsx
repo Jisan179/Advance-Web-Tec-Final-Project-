@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import useSWR from "swr";
@@ -63,7 +63,7 @@ export default function WidgetStudioPage() {
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Live preview</h2>
           <div className="flex gap-1"><Button size="sm" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</Button><Button size="sm" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</Button></div></div>
         <div className={"relative mx-auto mt-3 h-[420px] overflow-hidden rounded-lg border border-line bg-bg " + (mobile ? "max-w-72" : "")}>
-          <div className="border-b border-line bg-surface2 px-3 py-2 text-xs text-muted">{project.name} Â· Staging</div>
+          <div className="border-b border-line bg-surface2 px-3 py-2 text-xs text-muted">{project.name} · Staging</div>
           <div className="p-4" aria-hidden>
             <div className="mb-3 flex items-center justify-between"><div className="h-3 w-28 rounded bg-ink/70" /><div className="flex gap-2"><div className="h-2 w-10 rounded bg-line" /><div className="h-2 w-10 rounded bg-line" /></div></div>
             <div className="mb-3 h-16 rounded-lg bg-surface2" />
@@ -71,7 +71,7 @@ export default function WidgetStudioPage() {
           </div>
           <div className={"absolute bottom-3 grid gap-2 " + (settings.position === "left" ? "left-3 justify-items-start" : "right-3 justify-items-end")}>
             {previewForm && <div className="w-56 rounded-lg border border-line bg-surface p-3 shadow-sm">
-              <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Report an issue</h3><button aria-label="Close report form preview" type="button" onClick={() => showPreviewForm(false)}>Ã—</button></div>
+              <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Report an issue</h3><button aria-label="Close report form preview" type="button" onClick={() => showPreviewForm(false)}>×</button></div>
               <ul className="mt-2 space-y-1 text-xs text-muted">
                 <li className="rounded border border-line p-2">Problem description *</li><li className="rounded border border-line p-2">Severity *</li>
                 <li className="rounded border border-line p-2">Expected behaviour{settings.requireExpected && " *"}</li>
@@ -83,6 +83,17 @@ export default function WidgetStudioPage() {
           </div>
         </div>
       </Card>
+      <Card className="min-w-0 xl:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Install on your staging site</h2>
+          <Link href={"/app/projects/" + project.id + "/settings"} className="text-sm font-semibold underline underline-offset-4 hover:no-underline">Widget key and allowed origins</Link>
+        </div>
+        <p className="mt-1 text-sm text-muted">Paste this tag before the closing body tag. Published changes apply to every page that loads the widget. Replace the key with the one from project settings.</p>
+        <div className="relative mt-3">
+          <pre className="overflow-x-auto rounded-lg bg-[#10151f] p-3 pr-12 text-xs leading-relaxed text-slate-100">{snippet}</pre>
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(snippet); toast("Embed code copied"); }} aria-label="Copy embed code" className="absolute right-2 top-2 rounded-md bg-white/10 p-1.5 text-white hover:bg-white/20"><Copy className="h-4 w-4" aria-hidden="true" /></button>
+        </div>
+      </Card>
     </div>}
   </QaFrame>;
 }
@@ -92,4 +103,3 @@ function previewInk(color: string) {
     .map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
   return r * .2126 + g * .7152 + b * .0722 > .179 ? "#141a27" : "#ffffff";
 }
-
