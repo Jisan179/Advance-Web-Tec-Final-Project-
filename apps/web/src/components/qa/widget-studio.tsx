@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import { Button, Card, Field, Loading, Select } from "@/components/ui";
+import { Badge, Button, Card, Field, Loading, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useProject } from "@/lib/project-context";
 import { Failed, QaFrame, useQaAction } from "./shared";
@@ -43,6 +43,15 @@ export default function WidgetStudioPage() {
             </Select>
           </div>
         </div>
+        <h2 className="mt-6 border-t border-line pt-4 font-semibold">Report form</h2>
+        <p className="mt-1 text-sm text-muted">Description and severity are required for every report.</p>
+        <label className="mt-3 flex items-center justify-between gap-2 border-b border-line py-2 text-sm">
+          Expected behaviour required <input type="checkbox" checked={settings.requireExpected} onChange={(e) => update("requireExpected", e.target.checked)} />
+        </label>
+        <label className="flex items-center justify-between gap-2 py-2 text-sm">
+          Steps to reproduce required <input type="checkbox" checked={settings.requireSteps} onChange={(e) => update("requireSteps", e.target.checked)} />
+        </label>
+        {dirty && <div className="mt-3"><Badge tone="warn">Unpublished changes</Badge></div>}
       </Card>
     </div>}
   </QaFrame>;
