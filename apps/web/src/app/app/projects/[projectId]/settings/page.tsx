@@ -64,8 +64,23 @@ function DetailsCard() {
 function WidgetCard() {
   const { project, reload } = useProject();
   const toast = useToast();
+  const [origins, setOrigins] = useState(project.allowedOrigins.join("\n"));
+  const [savingOrigins, setSavingOrigins] = useState(false);
+  const [originError, setOriginError] = useState("");
   const [newKey, setNewKey] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+
+  async function saveOrigins(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingOrigins(true); setOriginError("");
+    try {
+      const list = origins.split(/[\s,]+/).map((o) => o.trim()).filter(Boolean);
+      await api(`/projects/${project.id}`, { method: "PATCH", body: { allowedOrigins: list } });
+      toast("Allowed origins saved");
+      reload();
+    } catch (err) { setOriginError((err as Error).message); }
+    finally { setSavingOrigins(false); }
+  }
 
   async function rotate() {
     try {
@@ -104,6 +119,11 @@ function WidgetCard() {
         <pre className="overflow-x-auto rounded-lg bg-[#0f1626] p-3 pr-12 text-xs leading-relaxed text-slate-100">{snippet}</pre>
         <button onClick={() => copy(snippet)} aria-label="Copy snippet" className="absolute right-2 top-2 rounded-md bg-white/10 p-1.5 text-white hover:bg-white/20"><Copy className="h-4 w-4" /></button>
       </div>
+      <form onSubmit={saveOrigins} className="mt-5 space-y-3">
+        <TextArea label="Allowed origins (one per line)" value={origins} onChange={(e) => setOrigins(e.target.value)} placeholder="https://staging.example.com"
+          hint="Only these websites can send reports. Use scheme and host only, for example http://localhost:4000 for local testing." error={originError} />
+        <Button type="submit" loading={savingOrigins}>Save origins</Button>
+      </form>
       <Modal open={confirming} title="Rotate widget key" onClose={() => setConfirming(false)}>
         <p className="text-sm">The old key stops working immediately. Every staging site using it must be updated with the new key.</p>
         <div className="mt-4 flex justify-end gap-2">
