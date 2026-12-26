@@ -15,6 +15,10 @@ type Rule = { id: string; name: string; source: keyof typeof sources; severity: 
   assigneeId: string | null; assigneeName: string | null; priority: TicketPriority | null; enabled: boolean; matches: number };
 type Rules = { rules: Rule[]; assignees: { id: string; name: string }[] };
 const defaults = { name: "", source: "ANY", severity: "ANY", assigneeId: null, priority: null, enabled: true } as const;
+const STARTER_RULES = [
+  { name: "Urgent for blocker reports", source: "ANY", severity: "BLOCKER", assigneeId: null, priority: "URGENT", enabled: true },
+  { name: "High priority for high severity", source: "ANY", severity: "HIGH", assigneeId: null, priority: "HIGH", enabled: true },
+];
 
 export default function RoutingRulesPage() {
   const { project, role } = useProject();
@@ -50,8 +54,14 @@ export default function RoutingRulesPage() {
     </Card>
     {error ? <Failed error={error} retry={mutate} /> : !data ? <Loading /> : <>
       {!data.rules.length ? <EmptyState icon={<GitPullRequestArrow className="h-7 w-7" />} title="No routing rules yet"
-        text={canEdit ? "Without rules, every new report lands unassigned at normal priority. Add a rule to route them automatically." : "Every new report lands unassigned at normal priority until the Project Lead adds a rule."}
-        action={canEdit ? <Button variant="primary" onClick={() => edit("new")}>Write a rule</Button> : undefined} /> :
+        text={canEdit ? "Without rules, every new report lands unassigned at normal priority. Add two sensible defaults, or write your own." : "Every new report lands unassigned at normal priority until the Project Lead adds a rule."}
+        action={canEdit ? <>
+          <Button variant="primary" loading={pending} onClick={() => void run(async () => {
+            for (const rule of STARTER_RULES) await api(path, { method: "POST", body: rule });
+            await mutate();
+          }, "Starter rules added")}>Add starter rules</Button>
+          <Button onClick={() => edit("new")}>Write my own</Button>
+        </> : undefined} /> :
         <div className="overflow-hidden rounded-xl border border-line bg-surface">
           <QaTable columns={["Rule", "Matches", "Assignment", "Priority", "Applied", "Actions"]}>
             {data.rules.map((rule) => <tr key={rule.id}>
