@@ -37,6 +37,13 @@ export default function SiteChecksPage() {
     }, "Site checks completed");
   }
 
+  function createTicket(id: string) {
+    void run(async () => {
+      await api(path + "/findings/" + id + "/ticket", { method: "POST" });
+      await mutate();
+    }, "Ticket linked to finding");
+  }
+
   return <QaFrame project={project} role={role} title="Site quality checks" subtitle="Scan staging pages for missing titles, image alt text and broken internal links, then turn findings into tickets."
     actions={selected ? <Button variant="primary" onClick={() => setOpen(true)}>Run checks</Button> : undefined}>
     {error ? <Failed error={error} retry={mutate} /> : !data ? <Loading /> : selected ? <>
@@ -56,7 +63,7 @@ export default function SiteChecksPage() {
           {findings.map((f) => <tr key={f.id}><td><Badge tone={f.code === "BROKEN_LINK" || f.code === "PAGE_UNAVAILABLE" ? "danger" : "warn"}>{names[f.code] ?? f.code}</Badge></td>
             <td><code>{f.path}</code></td><td>{f.detail}</td><td>{f.ticketId ?
               <Link className="whitespace-nowrap text-brandstrong hover:underline" href={"/app/tickets/" + f.ticketId}>IF-{f.ticketNumber}</Link> :
-              <span className="text-muted">Not linked</span>}</td></tr>)}
+              <Button size="sm" disabled={pending} onClick={() => createTicket(f.id)}>Create ticket</Button>}</td></tr>)}
         </QaTable>
       </div>
     </> : <EmptyState icon={<ScanLine className="h-7 w-7" />} title="No scans yet"
