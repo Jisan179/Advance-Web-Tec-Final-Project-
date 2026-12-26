@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import useSWR from "swr";
-import { Loading } from "@/components/ui";
+import { Card, Loading, Notice, Select } from "@/components/ui";
 import { useProject } from "@/lib/project-context";
+import { SEVERITY_LABEL } from "@/lib/types";
 import { Failed, MetricCards, QaFrame, QaTable } from "./shared";
 
 type Counts = { reported: number; resolved: number; verified: number; reopened: number };
@@ -15,14 +17,29 @@ type Analytics = {
 
 export default function AnalyticsPage() {
   const { project, role } = useProject();
-  const { data, error, mutate } = useSWR<Analytics>("/projects/" + project.id + "/qa-analytics?days=30");
+  const [days, setDays] = useState("30");
+  const [build, setBuild] = useState("");
+  const [severity, setSeverity] = useState("");
+  const { data, error, mutate } = useSWR<Analytics>("/projects/" + project.id + "/qa-analytics?" + new URLSearchParams({ days, build, severity }), { keepPreviousData: true });
   return <QaFrame project={project} role={role} title="QA analytics" subtitle="See how quickly issues move from reported to verified, build by build.">
     {error ? <Failed error={error} retry={mutate} /> : !data ? <Loading /> : <>
+      <Card className="mb-4"><div className="grid gap-3 sm:grid-cols-3">
+        <Select label="Date range" value={days} onChange={(e) => setDays(e.target.value)}>
+          <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+        </Select>
+        <Select label="Build" value={build} onChange={(e) => setBuild(e.target.value)}><option value="">All builds</option>
+          {data.choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
+        </Select>
+        <Select label="Severity" value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">All severities</option>
+          {(["LOW", "MEDIUM", "HIGH", "BLOCKER"] as const).map((s) => <option key={s} value={s}>{SEVERITY_LABEL[s]}</option>)}
+        </Select>
+      </div></Card>
+      {data.summary.reported === 0 && data.summary.verified === 0 && <div className="mb-4"><Notice tone="info" title="No ticket activity in this view">Widen the date range, clear the build or severity filter, or report a ticket from the staging site to see the chart fill in.</Notice></div>}
       <MetricCards metrics={[["Reported", data.summary.reported], ["Verified", data.summary.verified],
         ["Median resolution", data.summary.medianHours === null ? "—" : data.summary.medianHours + " h", "Time from report to resolution"], ["Reopened", data.summary.reopened]]} />
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
         <h2 className="px-4 py-3 font-semibold">Build breakdown</h2>
-        <QaTable columns={["Build", "Reported", "Resolved", "Verified", "Reopened"]} empty={data.builds.length ? undefined : "No ticket activity in the last 30 days."}>
+        <QaTable columns={["Build", "Reported", "Resolved", "Verified", "Reopened"]} empty={data.builds.length ? undefined : "No ticket activity for these filters."}>
           {data.builds.map((b, i) => <tr key={i}><td className="font-medium">{b.name}</td><td>{b.reported}</td><td>{b.resolved}</td><td>{b.verified}</td><td>{b.reopened}</td></tr>)}
         </QaTable>
       </div>
