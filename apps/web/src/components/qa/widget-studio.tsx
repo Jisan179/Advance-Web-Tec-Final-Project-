@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import { Badge, Button, Card, Field, Loading, Select } from "@/components/ui";
-import { api } from "@/lib/api";
+import Link from "next/link";
+import { Copy } from "lucide-react";
+import { Badge, Button, Card, Field, Loading, Select, useToast } from "@/components/ui";
+import { API_URL, WEB_URL, api } from "@/lib/api";
 import { useProject } from "@/lib/project-context";
 import { Failed, QaFrame, useQaAction } from "./shared";
 
@@ -14,7 +16,11 @@ export default function WidgetStudioPage() {
   const path = "/projects/" + project.id + "/widget-studio";
   const { data, error, mutate } = useSWR<Settings>(path);
   const [draft, setDraft] = useState<Partial<Settings>>({});
+  const [mobile, setMobile] = useState(false);
+  const [previewForm, showPreviewForm] = useState(true);
   const { pending, run } = useQaAction();
+  const toast = useToast();
+  const snippet = `<script src="${WEB_URL}/inspectflow-widget.js"\n        data-key="YOUR_WIDGET_KEY"\n        data-api="${API_URL}" defer></script>`;
   const settings = data ? { ...data, ...draft } : null;
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) => setDraft((previous) => ({ ...previous, [key]: value }));
   const dirty = !!data && settings && Object.keys(draft).some((key) => settings[key as keyof Settings] !== data[key as keyof Settings]);
@@ -53,6 +59,29 @@ export default function WidgetStudioPage() {
         </label>
         {dirty && <div className="mt-3"><Badge tone="warn">Unpublished changes</Badge></div>}
       </Card>
+      <Card className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Live preview</h2>
+          <div className="flex gap-1"><Button size="sm" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</Button><Button size="sm" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</Button></div></div>
+        <div className={"relative mx-auto mt-3 h-[420px] overflow-hidden rounded-lg border border-line bg-bg " + (mobile ? "max-w-72" : "")}>
+          <div className="border-b border-line bg-surface2 px-3 py-2 text-xs text-muted">{project.name} Â· Staging</div>
+          <div className="p-4" aria-hidden>
+            <div className="mb-3 flex items-center justify-between"><div className="h-3 w-28 rounded bg-ink/70" /><div className="flex gap-2"><div className="h-2 w-10 rounded bg-line" /><div className="h-2 w-10 rounded bg-line" /></div></div>
+            <div className="mb-3 h-16 rounded-lg bg-surface2" />
+            <div className={"grid gap-2 " + (mobile ? "grid-cols-2" : "grid-cols-3")}>{[0, 1, 2].map((i) => <div key={i} className="rounded-lg border border-line p-2"><div className="h-14 rounded bg-surface2" /><div className="mt-2 h-2 w-3/4 rounded bg-line" /><div className="mt-1.5 h-2 w-1/3 rounded bg-line" /></div>)}</div>
+          </div>
+          <div className={"absolute bottom-3 grid gap-2 " + (settings.position === "left" ? "left-3 justify-items-start" : "right-3 justify-items-end")}>
+            <button type="button" className="rounded-full px-4 py-2 text-sm font-semibold shadow"
+              style={{ backgroundColor: settings.color, color: previewInk(settings.color) }} onClick={() => showPreviewForm(!previewForm)}>{settings.label || "Report issue"}</button>
+          </div>
+        </div>
+      </Card>
     </div>}
   </QaFrame>;
 }
+
+function previewInk(color: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16) / 255)
+    .map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return r * .2126 + g * .7152 + b * .0722 > .179 ? "#141a27" : "#ffffff";
+}
+
